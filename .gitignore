@@ -1,0 +1,18 @@
+# Environment Variables
+.env
+
+# Python Cache
+__pycache__/
+*.pyc
+
+# Uploaded PDFs
+uploads/
+
+# Generated Files
+output/
+
+# VS Code
+.vscode/
+
+# Virtual Environment
+venv/
