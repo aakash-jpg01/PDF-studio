@@ -1,81 +1,46 @@
 import os
 
-from flask import Flask, render_template, request
-from werkzeug.utils import secure_filename
+from flask import Flask, jsonify
+from werkzeug.exceptions import RequestEntityTooLarge
 
-from pdf_reader import extract_text_from_pdf
-from summarizer import summarize_text
+from config import MAX_CONTENT_LENGTH, MAX_UPLOAD_MB
+from routes.quiz_api import quiz_bp
+from routes.summarizer_api import summarizer_bp
+from routes.tools_api import tools_bp
+from routes.views import views_bp
 
-app = Flask(__name__)
 
-UPLOAD_FOLDER = "uploads"
-app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+def create_app() -> Flask:
+    app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = MAX_CONTENT_LENGTH
+    app.config["JSON_SORT_KEYS"] = False
 
-# Create uploads folder if it doesn't exist
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+    # Register blueprints
+    app.register_blueprint(views_bp)
+    app.register_blueprint(summarizer_bp)
+    app.register_blueprint(quiz_bp)
+    app.register_blueprint(tools_bp)
 
-os.makedirs("output", exist_ok=True)
+    @app.errorhandler(RequestEntityTooLarge)
+    def handle_file_too_large(_err):
+        return (
+            jsonify({"error": f"File is too large. Maximum allowed size is {MAX_UPLOAD_MB} MB."}),
+            413,
+        )
 
-@app.route("/", methods=["GET", "POST"])
-def home():
+    @app.errorhandler(404)
+    def handle_not_found(_err):
+        return jsonify({"error": "Requested resource was not found."}), 404
 
-    summary = ""
+    @app.errorhandler(500)
+    def handle_server_error(_err):
+        return jsonify({"error": "An internal server error occurred. Please try again."}), 500
 
-    if request.method == "POST":
+    return app
 
-        try:
 
-            # Get uploaded PDF
-            pdf = request.files.get("pdf")
-
-            # Get selected summary style
-            style = request.form.get("style", "Short Summary")
-
-            if pdf and pdf.filename != "":
-
-                # Save uploaded file
-                filename = secure_filename(pdf.filename)
-
-                filepath = os.path.join(
-                    app.config["UPLOAD_FOLDER"],
-                    filename
-                )
-
-                pdf.save(filepath)
-
-                print("PDF Saved :", filepath)
-
-                # Extract text
-                text = extract_text_from_pdf(filepath)
-
-                print("Text Length :", len(text))
-
-                if text.strip() == "":
-                    summary = "No text found inside PDF."
-
-                else:
-
-                    # Generate summary
-                    summary = summarize_text(text, style).strip()
-
-                    print("Summary Generated Successfully")
-
-            else:
-
-                summary = "Please select a PDF."
-
-        except Exception as e:
-
-            print(e)
-
-            summary = str(e)
-
-    return render_template(
-        "index.html",
-        summary=summary
-    )
-
+app = create_app()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port)
+    app.run(host="0.0.0.0", port=port, debug=False)

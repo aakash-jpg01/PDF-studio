@@ -1,153 +1,747 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="en" data-theme="light">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Studio — AI Summarizer, Quiz & PDF Tools</title>
+  <meta name="description" content="Instant PDF Summarizer, Chat with PDF, Quiz & Flashcard Generator, and essential PDF tools. No login required. Files deleted after processing.">
 
-    <meta charset="UTF-8">
-
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title> PDF Summarizer</title>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
-
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("pdfstudio-theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", saved || (prefersDark ? "dark" : "light"));
+      } catch (e) {}
+    })();
+  </script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
 </head>
-
 <body>
+  <!-- Sticky Navbar -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <button type="button" class="brand" data-nav="home" aria-label="PDF Studio Home">
+        <span class="brand-mark"><i data-lucide="sparkles" width="20" height="20"></i></span>
+        <span class="brand-text">PDF <span>Studio</span></span>
+      </button>
 
-<div class="container py-5">
+      <nav class="nav-links" aria-label="Main navigation">
+        <button type="button" class="nav-link active" data-nav="home">Home</button>
+        <button type="button" class="nav-link" data-nav="studio">AI Studio</button>
+        <button type="button" class="nav-link" data-nav="quiz">Quiz</button>
+        <button type="button" class="nav-link" data-nav="tools">PDF Tools</button>
+      </nav>
 
-    <div class="card shadow-lg p-4">
-
-        <h1 class="text-center mb-4">
-            📄  PDF Summarizer
-        </h1>
-
-        <form method="POST" enctype="multipart/form-data">
-
-            <div class="mb-3">
-
-                <label class="form-label">
-                    Select PDF 
-                </label>
-
-                <input
-                    type="file"
-                    class="form-control"
-                    name="pdf"
-                    accept=".pdf"
-                    required
-                    >
-
-                  <div class="alert alert-info mt-3" role="alert">
-        <strong>Note:</strong>  For the best summaries , faster processing & good experience please upload a PDF containing <strong>1–10 pages</strong>.
-                 </div>
-            </div>
-
-            <div class="mb-3">
-
-                <label class="form-label">
-                    Summary Style
-                </label>
-
-                <select
-                    class="form-select"
-                    name="style">
-
-                    <option>Short Summary</option>
-                
-
-                </select>
-
-            </div>
-
-            <button
-                type="submit"
-                class="btn btn-primary w-100"
-                >
-
-                Generate Summary
-
-            </button>
-
-        </form>
-
+      <div class="nav-actions">
+        <button type="button" id="themeToggle" class="icon-btn" aria-label="Toggle dark and light mode" title="Toggle theme (Light / Dark)">
+          <i data-lucide="moon" width="18" height="18"></i>
+        </button>
+      </div>
     </div>
+  </header>
 
-    <div class="card mt-4 shadow-lg p-4">
+  <main class="container main-content">
+    <!-- ==================== VIEW: HOME ==================== -->
+    <section id="view-home" class="view-section">
+      <div class="hero">
+        <span class="hero-pill">
+          <i data-lucide="zap" width="14" height="14"></i>
+          Instant · No Login · Free AI PDF Workspace
+        </span>
+        <h1>Everything you need for <span class="gradient-text">PDFs, Summaries &amp; Quizzes</span></h1>
+        <p class="hero-subtitle">
+          Drop any PDF to summarize, translate, chat with your document, generate grounded quizzes &amp; flashcards, or merge, split, compress, rotate, convert, and OCR scanned files.
+        </p>
 
-        <div class="d-flex justify-content-between align-items-center mb-3">
-
-            <h4>Output</h4>
-
-            <div>
-
-                <button
-                    class="btn btn-success me-2"
-                    onclick="copySummary()">
-
-                    📋 Copy
-
-                </button>
-
-                <button
-                    class="btn btn-secondary"
-                    onclick="downloadSummary()">
-
-                    💾 Save TXT
-
-                </button>
-
-            </div>
-
+        <!-- Hero Drag-and-Drop Box -->
+        <div id="heroDropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload a PDF file to start">
+          <input id="heroFileInput" class="dropzone-input" type="file" accept=".pdf,application/pdf">
+          <div class="dropzone-icon">
+            <i data-lucide="upload-cloud" width="30" height="30"></i>
+          </div>
+          <div class="dropzone-title">Drop your PDF here, or click to browse</div>
+          <div class="dropzone-sub">Supports standard &amp; scanned PDFs (OCR included) · Up to {{ max_upload_mb }} MB</div>
+          <span class="btn btn-primary btn-lg">
+            <i data-lucide="file-up" width="18" height="18"></i>
+            Choose PDF File
+          </span>
         </div>
 
-        <div
-            id="summaryBox"
-            class="summary-box">{{ summary }}</div>
+        <div id="heroProgress" class="progress-card hidden" aria-live="polite">
+          <div class="progress-header">
+            <span id="heroProgressLabel">Uploading PDF...</span>
+            <span id="heroProgressPct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="heroProgressFill" class="progress-fill"></div>
+          </div>
+        </div>
 
+        <div id="heroError" class="alert-box alert-error hidden" role="alert"></div>
+
+        <div class="privacy-note">
+          <i data-lucide="shield-check" width="16" height="16"></i>
+          Your files are deleted after processing.
+        </div>
+      </div>
+
+      <!-- AI Study Tools Cards -->
+      <div class="section-header">
+        <div>
+          <h2>AI PDF Workspace</h2>
+          <p>Summarize, ask questions, translate, and turn any PDF into interactive quizzes.</p>
+        </div>
+      </div>
+      <div class="tools-grid">
+        {% for tool in tools if tool.category == 'ai' %}
+        <button type="button" class="tool-card" data-open-tool="{{ tool.id }}">
+          <div class="tool-card-top">
+            <span class="tool-icon {{ tool.color }}">
+              <i data-lucide="{{ tool.icon }}" width="22" height="22"></i>
+            </span>
+            {% if tool.badge %}
+            <span class="badge">{{ tool.badge }}</span>
+            {% endif %}
+          </div>
+          <h3>{{ tool.title }}</h3>
+          <p>{{ tool.description }}</p>
+        </button>
+        {% endfor %}
+      </div>
+
+      <!-- Everyday PDF Tools Cards -->
+      <div class="section-header">
+        <div>
+          <h2>PDF Tools</h2>
+          <p>Fast, clean utilities like iLovePDF — right in your browser with instant downloads.</p>
+        </div>
+      </div>
+      <div class="tools-grid">
+        {% for tool in tools if tool.category == 'tools' %}
+        <button type="button" class="tool-card" data-open-tool="{{ tool.id }}">
+          <div class="tool-card-top">
+            <span class="tool-icon {{ tool.color }}">
+              <i data-lucide="{{ tool.icon }}" width="22" height="22"></i>
+            </span>
+            {% if tool.badge %}
+            <span class="badge">{{ tool.badge }}</span>
+            {% endif %}
+          </div>
+          <h3>{{ tool.title }}</h3>
+          <p>{{ tool.description }}</p>
+        </button>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- ==================== SHARED ACTIVE DOC BAR ==================== -->
+    <div id="activeDocBar" class="doc-bar hidden">
+      <div class="doc-info">
+        <span class="doc-icon"><i data-lucide="file-text" width="22" height="22"></i></span>
+        <div style="min-width:0">
+          <div id="docName" class="doc-name">document.pdf</div>
+          <div class="doc-meta">
+            <span id="docPages">0 pages</span> ·
+            <span id="docWords">0 words</span> ·
+            <span id="docSize">0 KB</span>
+            <span id="docOcrBadge" class="badge badge-success hidden">OCR Applied</span>
+            <span class="badge badge-success">File deleted</span>
+          </div>
+        </div>
+      </div>
+      <div class="doc-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="replacePdfBtn">
+          <i data-lucide="refresh-cw" width="14" height="14"></i> Replace PDF
+        </button>
+        <button type="button" class="btn btn-danger-ghost btn-sm" id="clearSessionBtn" title="Clear document from memory">
+          <i data-lucide="trash-2" width="14" height="14"></i> Clear
+        </button>
+      </div>
     </div>
 
-</div>
+    <!-- ==================== VIEW: AI STUDIO (SUMMARIZER + CHAT) ==================== -->
+    <section id="view-studio" class="view-section hidden">
+      <!-- Upload prompt when no PDF loaded -->
+      <div id="studioEmptyUpload" class="glass-card" style="text-align:center; padding:42px 24px;">
+        <div class="dropzone dropzone-compact" id="studioDropzone" role="button" tabindex="0">
+          <input id="studioFileInput" class="dropzone-input" type="file" accept=".pdf,application/pdf">
+          <div class="dropzone-icon"><i data-lucide="sparkles" width="28" height="28"></i></div>
+          <div class="dropzone-title">Upload a PDF to open AI Studio</div>
+          <div class="dropzone-sub">Summarize, extract keywords, translate, or chat with any PDF (max {{ max_upload_mb }} MB).</div>
+          <span class="btn btn-primary"><i data-lucide="upload" width="16" height="16"></i> Select PDF</span>
+        </div>
+        <div class="privacy-note"><i data-lucide="shield-check" width="15" height="15"></i> Your files are deleted after processing.</div>
+      </div>
 
-<script>
+      <div id="studioWorkspace" class="hidden">
+        <div class="tabs-bar" role="tablist" aria-label="AI Studio features">
+          <button type="button" class="tab-btn active" role="tab" data-studio-tab="summary">
+            <i data-lucide="align-left" width="16" height="16"></i> Summary
+          </button>
+          <button type="button" class="tab-btn" role="tab" data-studio-tab="pages">
+            <i data-lucide="book-open" width="16" height="16"></i> Page / Chapter
+          </button>
+          <button type="button" class="tab-btn" role="tab" data-studio-tab="keywords">
+            <i data-lucide="tags" width="16" height="16"></i> Keywords &amp; Headings
+          </button>
+          <button type="button" class="tab-btn" role="tab" data-studio-tab="chat">
+            <i data-lucide="message-circle" width="16" height="16"></i> Chat with PDF
+          </button>
+          <button type="button" class="tab-btn" data-nav="quiz" style="margin-left:auto;">
+            <i data-lucide="graduation-cap" width="16" height="16"></i> Make Quiz →
+          </button>
+        </div>
 
-function copySummary(){
+        <!-- Tab 1: Summary -->
+        <div id="studio-tab-summary" class="glass-card">
+          <div class="controls-grid">
+            <div class="field">
+              <span class="field-label">Summary Length</span>
+              <div class="pill-group" id="lengthPills">
+                {% for key, label in summary_lengths.items() %}
+                <button type="button" class="pill-option {% if key == 'medium' %}active{% endif %}" data-length="{{ key }}">{{ label }}</button>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="field">
+              <span class="field-label">Summary Style</span>
+              <div class="pill-group" id="stylePills">
+                {% for key, label in summary_styles.items() %}
+                <button type="button" class="pill-option {% if key == 'bullets' %}active{% endif %}" data-style="{{ key }}">{{ label }}</button>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="summaryLangSelect">Output Language</label>
+              <select id="summaryLangSelect" class="select">
+                {% for lang in languages %}
+                <option value="{{ lang.code }}">{{ lang.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
 
-    const text =
-    document.getElementById("summaryBox").innerText;
+          <button type="button" id="generateSummaryBtn" class="btn btn-primary btn-lg" style="width:100%;">
+            <i data-lucide="sparkles" width="18" height="18"></i>
+            Generate Summary
+          </button>
 
-    navigator.clipboard.writeText(text);
+          <div id="summaryProgress" class="progress-card hidden" aria-live="polite">
+            <div class="progress-header">
+              <span id="summaryProgressLabel">Analyzing PDF chunks...</span>
+              <span id="summaryProgressPct">0%</span>
+            </div>
+            <div class="progress-track"><div id="summaryProgressFill" class="progress-fill"></div></div>
+          </div>
 
-    alert("Summary Copied Successfully!");
+          <div id="summaryError" class="alert-box alert-error hidden" role="alert"></div>
 
-}
+          <div id="summaryResultCard" class="hidden" style="margin-top:22px;">
+            <div class="output-toolbar">
+              <div class="toolbar-group">
+                <h3 style="font-size:1.1rem;">Generated Summary</h3>
+                <span id="chunkBadge" class="badge hidden"></span>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" id="copySummaryBtn" class="btn btn-secondary btn-sm">
+                  <i data-lucide="copy" width="14" height="14"></i> Copy
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" data-export-summary="txt">
+                  <i data-lucide="file-text" width="14" height="14"></i> TXT
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" data-export-summary="docx">
+                  <i data-lucide="file-type" width="14" height="14"></i> Word
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" data-export-summary="pdf">
+                  <i data-lucide="download" width="14" height="14"></i> PDF
+                </button>
+              </div>
+            </div>
 
-function downloadSummary(){
+            <div id="summaryTextOutput" class="summary-content"></div>
 
-    const text =
-    document.getElementById("summaryBox").innerText;
+            <!-- Translate Summary -->
+            <div class="translate-bar">
+              <label for="translateLangSelect" style="font-weight:700; font-size:0.9rem; display:flex; align-items:center; gap:6px;">
+                <i data-lucide="languages" width="16" height="16"></i> Translate summary:
+              </label>
+              <select id="translateLangSelect" class="select" style="min-width:190px; height:40px;">
+                {% for lang in languages %}
+                <option value="{{ lang.code }}" {% if lang.code == 'hi' %}selected{% endif %}>{{ lang.name }}</option>
+                {% endfor %}
+              </select>
+              <button type="button" id="translateBtn" class="btn btn-secondary btn-sm">
+                Translate
+              </button>
+            </div>
 
-    const blob =
-    new Blob([text], {type:"text/plain"});
+            <div id="translatedCard" class="translated-box hidden">
+              <div class="output-toolbar" style="margin-bottom:10px; padding-bottom:10px;">
+                <strong id="translatedLabel">Translation</strong>
+                <div class="toolbar-group">
+                  <button type="button" id="copyTranslationBtn" class="btn btn-secondary btn-sm">Copy</button>
+                  <button type="button" id="exportTranslationPdfBtn" class="btn btn-primary btn-sm">Download PDF</button>
+                </div>
+              </div>
+              <div id="translatedTextOutput" style="white-space:pre-wrap;"></div>
+            </div>
+          </div>
+        </div>
 
-    const link =
-    document.createElement("a");
+        <!-- Tab 2: Page-wise / Chapter-wise -->
+        <div id="studio-tab-pages" class="glass-card hidden">
+          <div class="output-toolbar">
+            <div class="pill-group" id="pageModePills">
+              <button type="button" class="pill-option active" data-pagemode="page">Page-wise</button>
+              <button type="button" class="pill-option" data-pagemode="chapter">Chapter / Section-wise</button>
+            </div>
+            <button type="button" id="generatePageSummaryBtn" class="btn btn-primary btn-sm">
+              <i data-lucide="book-open" width="15" height="15"></i> Generate Breakdown
+            </button>
+          </div>
+          <div id="pageSummaryProgress" class="progress-card hidden">
+            <div class="progress-header"><span id="pageSummaryProgressLabel">Summarizing pages...</span><span id="pageSummaryProgressPct">0%</span></div>
+            <div class="progress-track"><div id="pageSummaryProgressFill" class="progress-fill"></div></div>
+          </div>
+          <div id="pageSummaryError" class="alert-box alert-error hidden"></div>
+          <div id="pageSummaryOutput" class="sections-list">
+            <div class="empty-state">
+              <i data-lucide="book-open" width="38" height="38"></i>
+              <h3>Page &amp; Chapter Breakdown</h3>
+              <p>Click "Generate Breakdown" to get concise summaries for each page or logical chapter.</p>
+            </div>
+          </div>
+        </div>
 
-    link.href =
-    URL.createObjectURL(blob);
+        <!-- Tab 3: Keywords & Headings -->
+        <div id="studio-tab-keywords" class="glass-card hidden">
+          <div class="output-toolbar">
+            <h3>Important Keywords &amp; Headings</h3>
+            <button type="button" id="extractKeywordsBtn" class="btn btn-primary btn-sm">
+              <i data-lucide="tags" width="15" height="15"></i> Extract Keywords
+            </button>
+          </div>
+          <div id="keywordsProgress" class="progress-card hidden">
+            <div class="progress-header"><span id="keywordsProgressLabel">Extracting terms &amp; outline...</span><span id="keywordsProgressPct">0%</span></div>
+            <div class="progress-track"><div id="keywordsProgressFill" class="progress-fill"></div></div>
+          </div>
+          <div id="keywordsError" class="alert-box alert-error hidden"></div>
+          <div id="keywordsOutput">
+            <div class="empty-state">
+              <i data-lucide="tags" width="38" height="38"></i>
+              <h3>Discover Key Terms</h3>
+              <p>Automatically pull important vocabulary, definitions, and document headings.</p>
+            </div>
+          </div>
+        </div>
 
-    link.download =
-    "Summary.txt";
+        <!-- Tab 4: Chat with PDF -->
+        <div id="studio-tab-chat" class="glass-card hidden">
+          <div class="chat-box">
+            <div id="chatMessages" class="chat-messages">
+              <div class="chat-bubble assistant">
+                Hi! Ask me anything about your uploaded PDF. I'll answer strictly from its content and show the exact page numbers.
+              </div>
+            </div>
+            <div class="chat-suggestions" id="chatSuggestions">
+              <button type="button" class="pill-option" data-ask="What is the main topic of this PDF?">Main topic?</button>
+              <button type="button" class="pill-option" data-ask="List the key conclusions or takeaways.">Key conclusions?</button>
+              <button type="button" class="pill-option" data-ask="Are there any important numbers, dates, or formulas?">Numbers &amp; dates?</button>
+            </div>
+            <form id="chatForm" class="chat-input-row">
+              <input id="chatInput" class="input" type="text" placeholder="Ask a question about your PDF..." autocomplete="off">
+              <button type="submit" id="chatSendBtn" class="btn btn-primary">
+                <i data-lucide="send" width="16" height="16"></i> Send
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
 
-    link.click();
+    <!-- ==================== VIEW: QUIZ & FLASHCARDS ==================== -->
+    <section id="view-quiz" class="view-section hidden">
+      <div id="quizEmptyUpload" class="glass-card" style="text-align:center; padding:42px 24px;">
+        <div class="dropzone dropzone-compact" id="quizDropzone" role="button" tabindex="0">
+          <input id="quizFileInput" class="dropzone-input" type="file" accept=".pdf,application/pdf">
+          <div class="dropzone-icon"><i data-lucide="graduation-cap" width="28" height="28"></i></div>
+          <div class="dropzone-title">Upload a PDF to generate a Quiz &amp; Flashcards</div>
+          <div class="dropzone-sub">Questions come ONLY from your PDF, complete with page numbers and explanations.</div>
+          <span class="btn btn-primary"><i data-lucide="upload" width="16" height="16"></i> Select PDF</span>
+        </div>
+        <div class="privacy-note"><i data-lucide="shield-check" width="15" height="15"></i> Your files are deleted after processing.</div>
+      </div>
 
-}
+      <div id="quizWorkspace" class="hidden">
+        <!-- Quiz Setup Card -->
+        <div id="quizSetupCard" class="glass-card">
+          <div class="output-toolbar">
+            <div>
+              <h2 style="font-size:1.35rem;">Quiz &amp; Flashcard Generator</h2>
+              <p style="color:var(--text-muted); font-size:0.9rem;">All questions are generated strictly from your uploaded PDF.</p>
+            </div>
+          </div>
 
-</script>
+          <div class="controls-grid">
+            <div class="field">
+              <span class="field-label">Number of Questions</span>
+              <div class="pill-group" id="quizCountPills">
+                {% for count in quiz_counts %}
+                <button type="button" class="pill-option {% if count == 10 %}active{% endif %}" data-qcount="{{ count }}">{{ count }}</button>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="field">
+              <span class="field-label">Difficulty</span>
+              <div class="pill-group" id="quizDiffPills">
+                {% for diff in quiz_difficulties %}
+                <button type="button" class="pill-option {% if diff == 'medium' %}active{% endif %}" data-qdiff="{{ diff }}">{{ diff.title() }}</button>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="quizTypeSelect">Question Type</label>
+              <select id="quizTypeSelect" class="select">
+                <option value="mixed" selected>Mixed (All Types)</option>
+                <option value="mcq">Multiple Choice (MCQ)</option>
+                <option value="true_false">True / False</option>
+                <option value="short_answer">Short Answer</option>
+                <option value="fill_blank">Fill in the Blanks</option>
+              </select>
+            </div>
+          </div>
 
+          <div class="controls-grid">
+            <div class="field">
+              <label class="field-label" for="quizPageStart">From Page</label>
+              <input id="quizPageStart" class="input" type="number" min="1" value="1">
+            </div>
+            <div class="field">
+              <label class="field-label" for="quizPageEnd">To Page</label>
+              <input id="quizPageEnd" class="input" type="number" min="1" value="1">
+            </div>
+            <div class="field">
+              <label class="field-label" for="quizTimerSelect">Optional Timer (per question)</label>
+              <select id="quizTimerSelect" class="select">
+                <option value="0" selected>No Timer</option>
+                <option value="20">20 seconds</option>
+                <option value="30">30 seconds</option>
+                <option value="45">45 seconds</option>
+                <option value="60">60 seconds</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="button" id="generateQuizBtn" class="btn btn-primary btn-lg" style="width:100%;">
+            <i data-lucide="sparkles" width="18" height="18"></i> Generate Quiz
+          </button>
+
+          <div id="quizProgress" class="progress-card hidden">
+            <div class="progress-header"><span id="quizProgressLabel">Writing PDF-grounded questions...</span><span id="quizProgressPct">0%</span></div>
+            <div class="progress-track"><div id="quizProgressFill" class="progress-fill"></div></div>
+          </div>
+          <div id="quizError" class="alert-box alert-error hidden"></div>
+        </div>
+
+        <!-- Quiz Active Area (Player / Results / Flashcards) -->
+        <div id="quizActiveArea" class="hidden" style="margin-top:22px;">
+          <div class="output-toolbar glass-card" style="padding:14px 20px; margin-bottom:18px; border:1px solid var(--border);">
+            <div class="pill-group">
+              <button type="button" class="pill-option active" id="modeQuizBtn">
+                <i data-lucide="help-circle" width="14" height="14"></i> Quiz Mode
+              </button>
+              <button type="button" class="pill-option" id="modeFlashcardBtn">
+                <i data-lucide="layers" width="14" height="14"></i> Flashcards
+              </button>
+            </div>
+            <div class="toolbar-group">
+              <button type="button" class="btn btn-secondary btn-sm" data-export-quiz="pdf-noans">PDF (Questions)</button>
+              <button type="button" class="btn btn-primary btn-sm" data-export-quiz="pdf-ans">PDF (With Answers)</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-export-quiz="docx-noans">DOCX (Questions)</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-export-quiz="docx-ans">DOCX (With Answers)</button>
+            </div>
+          </div>
+
+          <!-- Single-Question Quiz Player -->
+          <div id="quizPlayerPanel" class="glass-card">
+            <div class="quiz-header-bar">
+              <div>
+                <span id="quizCounter" class="badge">Question 1 of 10</span>
+                <span id="quizTypeBadge" class="badge" style="margin-left:6px;">MCQ</span>
+                <span id="quizTopicBadge" class="badge" style="margin-left:6px;">Topic</span>
+              </div>
+              <div id="quizTimerPill" class="timer-pill hidden">
+                <i data-lucide="clock" width="14" height="14"></i>
+                <span id="quizTimerText">30s</span>
+              </div>
+            </div>
+
+            <div class="progress-track" style="margin-bottom:20px;">
+              <div id="quizPlayerProgress" class="progress-fill" style="width:0%;"></div>
+            </div>
+
+            <div class="quiz-question-card">
+              <div id="quizQuestionText" class="quiz-question-text"></div>
+              <div id="quizOptionsContainer" class="quiz-options"></div>
+              <div id="quizTextAnswerContainer" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+                <input id="quizTextInput" class="input" type="text" placeholder="Type your answer here...">
+                <button type="button" id="submitTextAnswerBtn" class="btn btn-primary" style="align-self:flex-start;">Check Answer</button>
+              </div>
+              <div id="quizFeedbackBox" class="feedback-box hidden"></div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; flex-wrap:wrap; gap:10px;">
+              <button type="button" id="newQuizResetBtn" class="btn btn-ghost btn-sm">← Change Settings</button>
+              <button type="button" id="nextQuestionBtn" class="btn btn-primary hidden">Next Question →</button>
+            </div>
+          </div>
+
+          <!-- Result Screen -->
+          <div id="quizResultsPanel" class="glass-card hidden">
+            <div class="results-hero">
+              <div id="scoreRing" class="score-ring" style="--score-pct:0;">
+                <span id="scorePctText" class="score-ring-value">0%</span>
+              </div>
+              <h2 id="resultHeadline" style="font-size:1.65rem;">Great effort!</h2>
+              <p id="resultSubline" style="color:var(--text-muted); margin-top:6px;">Here's how you performed on your PDF quiz.</p>
+            </div>
+
+            <div class="stats-row">
+              <div class="stat-tile">
+                <strong id="resCorrect" style="color:var(--success);">0</strong>
+                <span>Correct</span>
+              </div>
+              <div class="stat-tile">
+                <strong id="resWrong" style="color:var(--danger);">0</strong>
+                <span>Wrong</span>
+              </div>
+              <div class="stat-tile">
+                <strong id="resPercent" style="color:var(--primary);">0%</strong>
+                <span>Score</span>
+              </div>
+            </div>
+
+            <div id="weakTopicsWrap" class="hidden" style="margin:18px 0; padding:18px; border-radius:var(--radius-md); background:var(--warning-bg); border:1px solid rgba(217,119,6,0.3);">
+              <strong style="color:var(--warning); display:flex; align-items:center; gap:6px;">
+                <i data-lucide="alert-triangle" width="16" height="16"></i> Topics to Review Again
+              </strong>
+              <div id="weakTopicsList" class="weak-topics-list"></div>
+            </div>
+
+            <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:12px; margin-top:24px;">
+              <button type="button" id="retryQuizBtn" class="btn btn-secondary">
+                <i data-lucide="rotate-ccw" width="16" height="16"></i> Retry Full Quiz
+              </button>
+              <button type="button" id="retryWrongBtn" class="btn btn-primary hidden">
+                <i data-lucide="target" width="16" height="16"></i> Retry Wrong Only
+              </button>
+              <button type="button" id="generateNewQuizBtn" class="btn btn-secondary">
+                <i data-lucide="sparkles" width="16" height="16"></i> New Quiz
+              </button>
+            </div>
+          </div>
+
+          <!-- Flashcard Flip Mode -->
+          <div id="flashcardPanel" class="glass-card hidden">
+            <div style="text-align:center;">
+              <span id="flashcardCounter" class="badge">Card 1 of 10</span>
+              <span id="flashcardPageBadge" class="badge" style="margin-left:6px;">Page 1</span>
+            </div>
+
+            <div class="flashcard-stage">
+              <div id="flashcard" class="flashcard" role="button" tabindex="0" aria-label="Flip flashcard">
+                <div class="flashcard-face flashcard-front">
+                  <span class="badge">Question</span>
+                  <div id="fcQuestion" style="font-family:var(--font-display); font-size:1.25rem; font-weight:700;"></div>
+                  <small style="color:var(--text-muted);">Click or press Space to reveal answer</small>
+                </div>
+                <div class="flashcard-face flashcard-back">
+                  <span class="badge badge-success">Answer</span>
+                  <div id="fcAnswer" style="font-family:var(--font-display); font-size:1.2rem; font-weight:700; color:var(--success);"></div>
+                  <p id="fcExplanation" style="color:var(--text-secondary); font-size:0.93rem;"></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flashcard-controls">
+              <button type="button" id="fcPrevBtn" class="btn btn-secondary">← Previous</button>
+              <button type="button" id="fcFlipBtn" class="btn btn-primary">Flip Card</button>
+              <button type="button" id="fcNextBtn" class="btn btn-secondary">Next →</button>
+              <button type="button" id="fcShuffleBtn" class="btn btn-ghost">Shuffle</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: PDF TOOLS ==================== -->
+    <section id="view-tools" class="view-section hidden">
+      <div class="tabs-bar" role="tablist" aria-label="PDF Tools">
+        <button type="button" class="tab-btn active" data-pdf-tool="merge"><i data-lucide="layers" width="16" height="16"></i> Merge PDFs</button>
+        <button type="button" class="tab-btn" data-pdf-tool="split"><i data-lucide="scissors" width="16" height="16"></i> Split PDF</button>
+        <button type="button" class="tab-btn" data-pdf-tool="compress"><i data-lucide="minimize-2" width="16" height="16"></i> Compress PDF</button>
+        <button type="button" class="tab-btn" data-pdf-tool="rotate"><i data-lucide="rotate-cw" width="16" height="16"></i> Rotate Pages</button>
+        <button type="button" class="tab-btn" data-pdf-tool="convert"><i data-lucide="file-text" width="16" height="16"></i> PDF to Word / Text</button>
+        <button type="button" class="tab-btn" data-pdf-tool="ocr"><i data-lucide="scan-text" width="16" height="16"></i> Scanned PDF OCR</button>
+      </div>
+
+      <!-- Tool: Merge -->
+      <div id="tool-panel-merge" class="glass-card">
+        <h2 style="margin-bottom:6px;">Merge PDFs</h2>
+        <p style="color:var(--text-muted); margin-bottom:18px;">Upload 2 to 15 PDFs, arrange their order, and merge them into one file.</p>
+        <div id="mergeDropzone" class="dropzone dropzone-compact" role="button" tabindex="0">
+          <input id="mergeFileInput" class="dropzone-input" type="file" accept=".pdf,application/pdf" multiple>
+          <div class="dropzone-icon"><i data-lucide="layers" width="26" height="26"></i></div>
+          <div class="dropzone-title">Drop multiple PDFs here</div>
+          <div class="dropzone-sub">You can reorder or remove files before merging.</div>
+        </div>
+        <div id="mergeFileList" class="file-list"></div>
+        <button type="button" id="mergeSubmitBtn" class="btn btn-primary btn-lg" style="width:100%;" disabled>Merge PDFs &amp; Download</button>
+      </div>
+
+      <!-- Tool: Split -->
+      <div id="tool-panel-split" class="glass-card hidden">
+        <h2 style="margin-bottom:6px;">Split PDF</h2>
+        <p style="color:var(--text-muted); margin-bottom:18px;">Extract specific pages into a new PDF or split every page into a ZIP archive.</p>
+        <div id="splitDropzone" class="dropzone dropzone-compact" role="button" tabindex="0">
+          <input id="splitFileInput" class="dropzone-input" type="file" accept=".pdf,application/pdf">
+          <div class="dropzone-icon"><i data-lucide="scissors" width="26" height="26"></i></div>
+          <div class="dropzone-title" id="splitFileLabel">Drop a PDF to split</div>
+          <div class="dropzone-sub">Max {{ max_upload_mb }} MB</div>
+        </div>
+        <div class="controls-grid" style="margin-top:18px;">
+          <div class="field">
+            <label class="field-label" for="splitModeSelect">Split Mode</label>
+            <select id="splitModeSelect" class="select">
+              <option value="range">Extract Page Range (PDF)</option>
+              <option value="all">Every Page Separately (ZIP)</option>
+            </select>
+          </div>
+          <div class="field" id="splitRangeWrap">
+            <label class="field-label" for="splitRangeInput">Page Range (e.g. 1-3, 5)</label>
+            <input id="splitRangeInput" class="input" type="text" placeholder="1-3, 5">
+          </div>
+        </div>
+        <button type="button" id="splitSubmitBtn" class="btn btn-primary btn-lg" style="width:100%;" disabled>Split PDF &amp; Download</button>
+      </div>
+
+      <!-- Tool: Compress -->
+      <div id="tool-panel-compress" class="glass-card hidden">
+        <h2 style="margin-bottom:6px;">Compress PDF</h2>
+        <p style="color:var(--text-muted); margin-bottom:18px;">Shrink PDF file size cleanly while preserving readability.</p>
+        <div id="compressDropzone" class="dropzone dropzone-compact" role="button" tabindex="0">
+          <input id="compressFileInput" class="dropzone-input" type="file" accept=".pdf,application/pdf">
+          <div class="dropzone-icon"><i data-lucide="minimize-2" width="26" height="26"></i></div>
+          <div class="dropzone-title" id="compressFileLabel">Drop a PDF to compress</div>
+          <div class="dropzone-sub">Max {{ max_upload_mb }} MB</div>
+        </div>
+        <div class="field" style="margin:18px 0;">
+          <span class="field-label">Compression Level</span>
+          <div class="pill-group" id="compressLevelPills">
+            <button type="button" class="pill-option" data-level="light">Light (Highest Quality)</button>
+            <button type="button" class="pill-option active" data-level="balanced">Balanced (Recommended)</button>
+            <button type="button" class="pill-option" data-level="strong">Strong (Smallest Size)</button>
+          </div>
+        </div>
+        <button type="button" id="compressSubmitBtn" class="btn btn-primary btn-lg" style="width:100%;" disabled>Compress &amp; Download</button>
+        <div id="compressStatsBanner" class="tool-result-banner hidden"></div>
+      </div>
+
+      <!-- Tool: Rotate -->
+      <div id="tool-panel-rotate" class="glass-card hidden">
+        <h2 style="margin-bottom:6px;">Rotate Pages</h2>
+        <p style="color:var(--text-muted); margin-bottom:18px;">Rotate all pages or selected pages clockwise and download instantly.</p>
+        <div id="rotateDropzone" class="dropzone dropzone-compact" role="button" tabindex="0">
+          <input id="rotateFileInput" class="dropzone-input" type="file" accept=".pdf,application/pdf">
+          <div class="dropzone-icon"><i data-lucide="rotate-cw" width="26" height="26"></i></div>
+          <div class="dropzone-title" id="rotateFileLabel">Drop a PDF to rotate</div>
+          <div class="dropzone-sub">Max {{ max_upload_mb }} MB</div>
+        </div>
+        <div class="controls-grid" style="margin-top:18px;">
+          <div class="field">
+            <span class="field-label">Angle (Clockwise)</span>
+            <div class="pill-group" id="rotateAnglePills">
+              <button type="button" class="pill-option active" data-angle="90">90°</button>
+              <button type="button" class="pill-option" data-angle="180">180°</button>
+              <button type="button" class="pill-option" data-angle="270">270°</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="rotateRangeInput">Pages (optional, blank = all)</label>
+            <input id="rotateRangeInput" class="input" type="text" placeholder="e.g. 1, 3-4">
+          </div>
+        </div>
+        <button type="button" id="rotateSubmitBtn" class="btn btn-primary btn-lg" style="width:100%;" disabled>Rotate &amp; Download</button>
+      </div>
+
+      <!-- Tool: Convert -->
+      <div id="tool-panel-convert" class="glass-card hidden">
+        <h2 style="margin-bottom:6px;">PDF to Word / Text</h2>
+        <p style="color:var(--text-muted); margin-bottom:18px;">Convert selectable PDF text into an editable Word (.docx) document or plain text (.txt).</p>
+        <div id="convertDropzone" class="dropzone dropzone-compact" role="button" tabindex="0">
+          <input id="convertFileInput" class="dropzone-input" type="file" accept=".pdf,application/pdf">
+          <div class="dropzone-icon"><i data-lucide="file-text" width="26" height="26"></i></div>
+          <div class="dropzone-title" id="convertFileLabel">Drop a PDF to convert</div>
+          <div class="dropzone-sub">Max {{ max_upload_mb }} MB</div>
+        </div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:18px;">
+          <button type="button" id="convertWordBtn" class="btn btn-primary btn-lg" style="flex:1;" disabled>Convert to Word (.docx)</button>
+          <button type="button" id="convertTextBtn" class="btn btn-secondary btn-lg" style="flex:1;" disabled>Convert to Text (.txt)</button>
+        </div>
+      </div>
+
+      <!-- Tool: OCR -->
+      <div id="tool-panel-ocr" class="glass-card hidden">
+        <h2 style="margin-bottom:6px;">Scanned PDF OCR</h2>
+        <p style="color:var(--text-muted); margin-bottom:18px;">Extract readable text from scanned documents, photos of pages, or image-only PDFs using AI vision.</p>
+        <div id="ocrDropzone" class="dropzone dropzone-compact" role="button" tabindex="0">
+          <input id="ocrFileInput" class="dropzone-input" type="file" accept=".pdf,application/pdf">
+          <div class="dropzone-icon"><i data-lucide="scan-text" width="26" height="26"></i></div>
+          <div class="dropzone-title" id="ocrFileLabel">Drop a scanned PDF for OCR</div>
+          <div class="dropzone-sub">Max {{ max_upload_mb }} MB</div>
+        </div>
+        <button type="button" id="ocrSubmitBtn" class="btn btn-primary btn-lg" style="width:100%; margin-top:18px;" disabled>Extract Text (OCR)</button>
+        <div id="ocrResultWrap" class="hidden" style="margin-top:20px;">
+          <div class="output-toolbar">
+            <span id="ocrMetaBadge" class="badge badge-success">OCR Complete</span>
+            <div class="toolbar-group">
+              <button type="button" id="ocrCopyBtn" class="btn btn-secondary btn-sm">Copy Text</button>
+              <button type="button" id="ocrDownloadTxtBtn" class="btn btn-primary btn-sm">Download TXT</button>
+            </div>
+          </div>
+          <div id="ocrOutputText" class="summary-content" style="background:var(--bg-elevated); padding:16px; border-radius:var(--radius-md); border:1px solid var(--border);"></div>
+        </div>
+      </div>
+
+      <div id="toolProgress" class="progress-card hidden">
+        <div class="progress-header"><span id="toolProgressLabel">Processing PDF...</span><span id="toolProgressPct">0%</span></div>
+        <div class="progress-track"><div id="toolProgressFill" class="progress-fill"></div></div>
+      </div>
+      <div id="toolError" class="alert-box alert-error hidden"></div>
+      <div style="text-align:center;">
+        <div class="privacy-note"><i data-lucide="shield-check" width="15" height="15"></i> Your files are deleted after processing.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      PDF Studio · Instant PDF Summarizer, Quiz Generator &amp; Tools · No Login Required · <strong>Your files are deleted after processing.</strong>
+    </div>
+  </footer>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- App Scripts -->
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/summarizer.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/quiz.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/tools.js') }}"></script>
 </body>
-
 </html>
