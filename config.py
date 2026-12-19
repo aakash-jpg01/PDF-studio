@@ -1,11 +1,12 @@
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
-
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MAX_UPLOAD_MB = 25
-MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * 1024 * 1024
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+IS_VERCEL = bool(os.getenv("VERCEL"))
+# Vercel Serverless Functions enforce a 4.5 MB request body limit; keep 4 MB on Vercel, 25 MB locally.
+MAX_UPLOAD_MB = 4 if IS_VERCEL else 25
+MAX_CONTENT_LENGTH = int(4.4 * 1024 * 1024) if IS_VERCEL else MAX_UPLOAD_MB * 1024 * 1024
 MAX_MERGE_FILES = 15
 
 # In-memory session TTL (seconds) — nothing is written permanently to disk

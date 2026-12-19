@@ -11,10 +11,41 @@ window.PDFStudio = {
     fileSizeBytes: 0,
     isScanned: false,
     usedOcr: false,
+    pages: [],
+    chatHistory: [],
     summary: "",
     translatedText: "",
     quiz: [],
     currentView: "home",
+  },
+
+  buildDocContext() {
+    if (!this.state.pages || !this.state.pages.length) return null;
+    return {
+      filename: this.state.filename,
+      pages: this.state.pages,
+      used_ocr: this.state.usedOcr,
+      file_size_bytes: this.state.fileSizeBytes,
+      summary: this.state.summary,
+      chat_history: this.state.chatHistory.slice(-10),
+    };
+  },
+
+  async apiPostJson(url, body) {
+    let resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    // Serverless resilience (e.g. Vercel): if instance lost in-memory session, retry once with doc_context
+    if (resp.status === 404 && this.state.pages && this.state.pages.length) {
+      resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, doc_context: this.buildDocContext() }),
+      });
+    }
+    return resp;
   },
 
   refreshIcons() {
@@ -252,6 +283,8 @@ window.PDFStudio = {
       this.state.fileSizeBytes = data.file_size_bytes;
       this.state.isScanned = data.is_scanned;
       this.state.usedOcr = data.used_ocr;
+      this.state.pages = Array.isArray(data.pages) ? data.pages : [];
+      this.state.chatHistory = [];
       this.state.summary = "";
       this.state.translatedText = "";
       this.state.quiz = [];
@@ -291,6 +324,8 @@ window.PDFStudio = {
     this.state.pageCount = 0;
     this.state.wordCount = 0;
     this.state.fileSizeBytes = 0;
+    this.state.pages = [];
+    this.state.chatHistory = [];
     this.state.summary = "";
     this.state.translatedText = "";
     this.state.quiz = [];

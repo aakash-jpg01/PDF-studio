@@ -24,11 +24,49 @@ from services.session_store import session_store
 summarizer_bp = Blueprint("summarizer_api", __name__, url_prefix="/api")
 
 
-def _get_doc_or_404(doc_id: str):
+def resolve_doc_from_payload(payload: dict):
+    """
+    Looks up active document in memory first. If missing (e.g. Vercel switched
+    to a fresh serverless container), rebuilds ephemeral doc from client-sent
+    doc_context so the user's session continues seamlessly with zero DB storage.
+    """
+    doc_id = payload.get("doc_id", "")
     doc = session_store.get(doc_id)
-    if not doc:
-        return None, (jsonify({"error": "Your document session expired. Please upload the PDF again."}), 404)
-    return doc, None
+    if doc:
+        return doc, None
+
+    ctx = payload.get("doc_context")
+    if isinstance(ctx, dict) and isinstance(ctx.get("pages"), list) and ctx["pages"]:
+        pages = ctx["pages"]
+        full_text = "\n\n".join(
+            f"[Page {p.get('page', i + 1)}]\n{p.get('text', '')}"
+            for i, p in enumerate(pages)
+            if str(p.get("text", "")).strip()
+        )
+        rebuilt = {
+            "filename": str(ctx.get("filename") or "document.pdf"),
+            "page_count": len(pages),
+            "pages": pages,
+            "full_text": full_text,
+            "total_chars": len(full_text),
+            "is_scanned": False,
+            "used_ocr": bool(ctx.get("used_ocr", False)),
+            "file_size_bytes": int(ctx.get("file_size_bytes") or 0),
+            "summary": str(ctx.get("summary") or ""),
+            "keywords": [],
+            "headings": [],
+            "chat_history": ctx.get("chat_history") if isinstance(ctx.get("chat_history"), list) else [],
+            "quiz": [],
+        }
+        return rebuilt, None
+
+    return None, (jsonify({"error": "Your document session expired. Please upload the PDF again."}), 404)
+
+
+def _get_doc_or_404(payload_or_id):
+    if isinstance(payload_or_id, dict):
+        return resolve_doc_from_payload(payload_or_id)
+    return resolve_doc_from_payload({"doc_id": payload_or_id})
 
 
 @summarizer_bp.route("/upload", methods=["POST"])
@@ -78,6 +116,7 @@ def upload_and_extract():
             "is_scanned": info["is_scanned"],
             "used_ocr": used_ocr,
             "file_size_bytes": info["file_size_bytes"],
+            "pages": info["pages"] if info["total_chars"] <= 180000 else [],
             "message": "PDF processed and original file deleted from server.",
         })
     except PDFValidationError as exc:
@@ -104,7 +143,7 @@ def summarize():
     style = payload.get("style", "bullets")
     language = payload.get("language", "en")
 
-    doc, err = _get_doc_or_404(doc_id)
+    doc, err = _get_doc_or_404(payload)
     if err:
         return err
 
@@ -144,7 +183,7 @@ def page_summary():
     mode = payload.get("mode", "page")
     language = payload.get("language", "en")
 
-    doc, err = _get_doc_or_404(doc_id)
+    doc, err = _get_doc_or_404(payload)
     if err:
         return err
 
@@ -166,7 +205,7 @@ def keywords():
     doc_id = payload.get("doc_id", "")
     language = payload.get("language", "en")
 
-    doc, err = _get_doc_or_404(doc_id)
+    doc, err = _get_doc_or_404(payload)
     if err:
         return err
 
@@ -215,7 +254,7 @@ def chat():
     doc_id = payload.get("doc_id", "")
     question = (payload.get("question") or "").strip()
 
-    doc, err = _get_doc_or_404(doc_id)
+    doc, err = _get_doc_or_404(payload)
     if err:
         return err
 

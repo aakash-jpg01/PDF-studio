@@ -7,6 +7,7 @@ from services.ai_service import AIServiceError
 from services.export_service import build_quiz_docx, build_quiz_pdf
 from services.quiz_service import generate_quiz
 from services.session_store import session_store
+from routes.summarizer_api import resolve_doc_from_payload
 
 quiz_bp = Blueprint("quiz_api", __name__, url_prefix="/api/quiz")
 
@@ -15,9 +16,9 @@ quiz_bp = Blueprint("quiz_api", __name__, url_prefix="/api/quiz")
 def create_quiz():
     payload = request.get_json(silent=True) or {}
     doc_id = payload.get("doc_id", "")
-    doc = session_store.get(doc_id)
-    if not doc:
-        return jsonify({"error": "Your document session expired. Please upload the PDF again."}), 404
+    doc, err = resolve_doc_from_payload(payload)
+    if err:
+        return err
 
     try:
         num_questions = int(payload.get("num_questions", 10))

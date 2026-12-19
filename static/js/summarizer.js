@@ -62,15 +62,11 @@ window.SummarizerModule = {
     progress.start("Reading document & generating summary...", 88);
 
     try {
-      const resp = await fetch("/api/summarize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          doc_id: app.state.docId,
-          length: this.length,
-          style: this.style,
-          language: lang,
-        }),
+      const resp = await app.apiPostJson("/api/summarize", {
+        doc_id: app.state.docId,
+        length: this.length,
+        style: this.style,
+        language: lang,
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || "Summarization failed.");
@@ -187,14 +183,10 @@ window.SummarizerModule = {
     progress.start(`Building ${this.pageMode}-wise summary...`, 86);
 
     try {
-      const resp = await fetch("/api/page-summary", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          doc_id: app.state.docId,
-          mode: this.pageMode,
-          language: lang,
-        }),
+      const resp = await app.apiPostJson("/api/page-summary", {
+        doc_id: app.state.docId,
+        mode: this.pageMode,
+        language: lang,
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || "Breakdown failed.");
@@ -243,10 +235,9 @@ window.SummarizerModule = {
     progress.start("Extracting keywords & headings...", 86);
 
     try {
-      const resp = await fetch("/api/keywords", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ doc_id: app.state.docId, language: lang }),
+      const resp = await app.apiPostJson("/api/keywords", {
+        doc_id: app.state.docId,
+        language: lang,
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || "Extraction failed.");
@@ -345,13 +336,16 @@ window.SummarizerModule = {
     const thinking = this.appendChatBubble("assistant", "Searching your PDF...");
 
     try {
-      const resp = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ doc_id: app.state.docId, question }),
+      const resp = await app.apiPostJson("/api/chat", {
+        doc_id: app.state.docId,
+        question,
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || "Chat failed.");
+
+      app.state.chatHistory.push({ role: "user", content: question });
+      app.state.chatHistory.push({ role: "assistant", content: data.answer });
+      if (app.state.chatHistory.length > 20) app.state.chatHistory = app.state.chatHistory.slice(-20);
 
       thinking.remove();
       this.appendChatBubble("assistant", data.answer, data.pages || []);

@@ -1,0 +1,3 @@
+# Optional local-only dependencies (excluded from requirements.txt to stay under Vercel's 250 MB serverless bundle limit)
+PyMuPDF>=1.24
+gunicorn>=22.0

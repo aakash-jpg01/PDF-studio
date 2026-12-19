@@ -85,17 +85,13 @@ window.QuizModule = {
     progress.start("Generating PDF-grounded quiz questions...", 88);
 
     try {
-      const resp = await fetch("/api/quiz/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          doc_id: app.state.docId,
-          num_questions: this.count,
-          difficulty: this.difficulty,
-          question_type: questionType,
-          start_page: startPage,
-          end_page: endPage,
-        }),
+      const resp = await app.apiPostJson("/api/quiz/generate", {
+        doc_id: app.state.docId,
+        num_questions: this.count,
+        difficulty: this.difficulty,
+        question_type: questionType,
+        start_page: startPage,
+        end_page: endPage,
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || "Quiz generation failed.");
